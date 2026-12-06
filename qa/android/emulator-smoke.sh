@@ -2,11 +2,27 @@
 set -euo pipefail
 root="$(pwd)"
 mkdir -p qa-evidence
+exec > >(tee qa-evidence/setup.log) 2>&1
 qa="$(mktemp -d)"
 trap 'adb emu kill >/dev/null 2>&1 || true; rm -rf "$qa"' EXIT
-# SDK and AVD setup on GitHub-hosted Linux.
-sdkmanager 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
-echo no | avdmanager create avd -f -n ZomiQA -k 'system-images;android-35;google_apis;x86_64'
+# The runner installs the SDK under ANDROID_HOME but need not put its tools on PATH.
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+tools_bin="$sdk/cmdline-tools/latest/bin"
+if [[ ! -x "$tools_bin/sdkmanager" ]]; then
+  shopt -s nullglob
+  managers=("$sdk"/cmdline-tools/*/bin/sdkmanager "$sdk"/tools/bin/sdkmanager)
+  for manager in "${managers[@]}"; do
+    if [[ -x "$manager" ]]; then tools_bin="${manager%/*}"; break; fi
+  done
+fi
+if [[ ! -x "$tools_bin/sdkmanager" ]]; then
+  printf 'Android SDK command-line tools not found under %s\n' "$sdk" >&2
+  exit 1
+fi
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+export PATH="$tools_bin:$sdk/platform-tools:$sdk/emulator:$PATH"
+"$tools_bin/sdkmanager" --sdk_root="$sdk" 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+echo no | "$tools_bin/avdmanager" create avd -f -n ZomiQA -k 'system-images;android-35;google_apis;x86_64'
 sudo chmod a+rw /dev/kvm
 sudo apt-get update -qq
 sudo apt-get install -y -qq pulseaudio pulseaudio-utils
@@ -21,7 +37,6 @@ for attempt in $(seq 1 90); do
   if [ "$attempt" -eq 90 ]; then echo "Android never finished booting"; exit 1; fi
   sleep 2
 done
-sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 bt="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
 mkdir -p "$qa/classes" "$qa/dex"
