@@ -223,6 +223,11 @@ object SubtypeSettings {
             // get best match
                 ?: LocaleUtils.getBestMatch(locale, resourceSubtypesByLocale.keys) {it}?.let { resourceSubtypesByLocale[it] }
             subtypesOfLocale?.firstOrNull()
+        }.toMutableList()
+        // Zomi (Tedim) is always enabled by default in Zomi AI Keyboard, and selected first
+        resourceSubtypesByLocale.values.flatten().firstOrNull { it.locale().language == "ctd" }?.let { zomi ->
+            subtypes.remove(zomi)
+            subtypes.add(0, zomi)
         }
         if (subtypes.isEmpty()) {
             // hardcoded fallback to en-US for weird cases

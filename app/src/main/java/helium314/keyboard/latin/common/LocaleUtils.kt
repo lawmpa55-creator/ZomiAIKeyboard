@@ -196,6 +196,7 @@ object LocaleUtils {
             "st" -> R.string.subtype_st
             "dag" -> R.string.subtype_dag
             "mhr" -> R.string.subtype_mhr
+            "ctd" -> R.string.subtype_ctd
             else -> 0
         }
         if (overrideResId != 0) {
