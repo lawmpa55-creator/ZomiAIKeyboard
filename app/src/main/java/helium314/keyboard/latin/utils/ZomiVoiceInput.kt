@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -29,15 +28,17 @@ import java.net.URL
  * the app: it stays server-side in the Apps Script project, so the service is
  * free for users and the key stays secure.
  *
- * Translation: opens the Zomi AI Translate website (free, Gemini-powered).
+ * Translation: translates the selected text (or the sentence before the
+ * cursor) inside the keyboard and replaces it — no browser needed.
+ * The backend translates with Gemini; the key stays server-side.
  */
 object ZomiVoiceInput {
     // Speech-to-text backend (Apps Script, deployed 2026-12-06, Version 3).
     // POST {"audio": base64, "mimeType": "audio/mp4", "lang": "zomi"|"en"|"my"} -> {"text": "..."}.
+    // Translation: POST {"action": "translate", "text": "...", "source": "zomi"|"en"|"my",
+    //   "target": "zomi"|"en"|"my"} -> {"translatedText": "..."}.
     private const val BACKEND_URL =
         "https://script.google.com/macros/s/AKfycbzausU-3HHT9FdrMS6_h3qgV56ExJAEuTtTF3J18I7sTdF6SIf1YjgYukIY2Rq9qhOVqQ/exec"
-    private const val TRANSLATE_URL =
-        "https://script.google.com/macros/s/AKfycbwMGbEOb8-hcKb-3q6WlIJI_wjc8xpzyGcemtRqW-wFmbYjIOFF3oIITtevF3HYWuXQ/exec"
 
     private const val SILENCE_STOP_MS = 2500L
     private const val MIN_SPEECH_MS = 1500L
@@ -52,12 +53,81 @@ object ZomiVoiceInput {
     @Volatile
     private var isUploading = false
     @Volatile
+    private var isTranslating = false
+    @Volatile
     private var stopRequested = false
 
-    fun openTranslator(context: Context) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(TRANSLATE_URL))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+    /** Translate the selected text (or the sentence before the cursor) and
+     *  replace it with the translation, inside the keyboard — no browser.
+     *  Direction: Zomi -> English, Burmese -> English, English -> Zomi. */
+    fun onTranslateKey(latinIME: LatinIME) {
+        if (isTranslating) {
+            toast(latinIME, "Translating… please wait")
+            return
+        }
+        val connection = latinIME.currentInputConnection
+        if (connection == null) {
+            toast(latinIME, "Nothing to translate")
+            return
+        }
+        // Prefer the selected text; otherwise the sentence before the cursor.
+        val selected = try { connection.getSelectedText(0)?.toString() } catch (_: Exception) { null }
+        val sourceText: String
+        val charsToDelete: Int
+        if (!selected.isNullOrBlank()) {
+            sourceText = selected
+            charsToDelete = 0 // commitText replaces the selection
+        } else {
+            val before = try { connection.getTextBeforeCursor(500, 0)?.toString() } catch (_: Exception) { null } ?: ""
+            val trimmed = before.trimEnd()
+            val start = maxOf(
+                trimmed.lastIndexOf('.'),
+                trimmed.lastIndexOf('!'),
+                trimmed.lastIndexOf('?'),
+                trimmed.lastIndexOf('\n')
+            ) + 1
+            val rawTail = trimmed.substring(start)
+            val sentence = rawTail.trim()
+            if (sentence.isBlank()) {
+                toast(latinIME, "Nothing to translate. Type or select some text first.")
+                return
+            }
+            sourceText = sentence
+            // trailing spaces before the cursor + the sentence tail
+            charsToDelete = (before.length - trimmed.length) + rawTail.length
+        }
+        val source = currentVoiceLang()
+        val target = if (source == "en") "zomi" else "en"
+        isTranslating = true
+        toast(latinIME, "Translating ${langName(source)} → ${langName(target)}…")
+        Thread {
+            try {
+                val translated = translateText(sourceText, source, target)
+                if (translated.isNullOrBlank()) {
+                    toast(latinIME, "Translation failed, please try again")
+                } else {
+                    mainHandler.post {
+                        val conn = latinIME.currentInputConnection
+                        if (conn != null) {
+                            if (charsToDelete > 0) conn.deleteSurroundingText(charsToDelete, 0)
+                            conn.commitText(translated, 1)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                toast(latinIME, "Translation failed: ${e.message}")
+            } finally {
+                isTranslating = false
+            }
+        }.start()
+    }
+
+    private fun langName(code: String): String {
+        return when (code) {
+            "en" -> "English"
+            "my" -> "Burmese"
+            else -> "Zomi"
+        }
     }
 
     fun onVoiceKey(latinIME: LatinIME) {
@@ -73,7 +143,11 @@ object ZomiVoiceInput {
         if (isPasswordField(latinIME)) return
         if (ContextCompat.checkSelfPermission(latinIME, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) {
-            toast(latinIME, "Microphone needed: allow it in Settings → Apps → Zomi AI Keyboard → Permissions")
+            // An input method cannot show the permission dialog itself, so ask
+            // with a small activity: the user taps Allow and the next mic tap works.
+            val intent = Intent(latinIME, MicPermissionActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            latinIME.startActivity(intent)
             return
         }
         toast(latinIME, "Listening… tap the mic again to stop")
@@ -169,7 +243,37 @@ object ZomiVoiceInput {
             .put("audio", base64Audio)
             .put("mimeType", "audio/mp4")
             .put("lang", lang)
-            .toString()
+        val response = postToBackend(body) ?: return null
+        val json = try { JSONObject(response) } catch (_: Exception) { return null }
+        if (json.has("error")) return null
+        return json.optString("text", "").trim()
+    }
+
+    /** Asks the backend to translate text. Returns the translation, or throws
+     *  with the backend's error message (e.g. the daily limit is used up). */
+    private fun translateText(text: String, source: String, target: String): String {
+        val body = JSONObject()
+            .put("action", "translate")
+            .put("text", text)
+            .put("source", source)
+            .put("target", target)
+        val response = postToBackend(body)
+            ?: throw Exception("Could not reach the translation service.")
+        val json = try { JSONObject(response) } catch (_: Exception) {
+            throw Exception("Bad response from the translation service.")
+        }
+        if (json.has("error")) {
+            throw Exception(json.optString("error", "Translation failed."))
+        }
+        val translated = json.optString("translatedText", "").trim()
+        if (translated.isBlank()) throw Exception("Empty translation.")
+        return translated
+    }
+
+    /** POSTs a JSON body to the backend and returns the raw response text,
+     *  or null on failure. The backend answers with a redirect which the
+     *  connection follows automatically. */
+    private fun postToBackend(body: JSONObject): String? {
         val connection = (URL(BACKEND_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -178,16 +282,11 @@ object ZomiVoiceInput {
             doOutput = true
         }
         try {
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val response = if (code == HttpURLConnection.HTTP_OK) {
-                connection.inputStream.bufferedReader().use { it.readText() }
-            } else {
-                return null
-            }
-            val json = JSONObject(response)
-            if (json.has("error")) return null
-            return json.optString("text", "").trim()
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            return null
         } finally {
             connection.disconnect()
         }

@@ -112,7 +112,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 return
             }
             KeyCode.TRANSLATE -> {
-                ZomiVoiceInput.openTranslator(latinIME)
+                ZomiVoiceInput.onTranslateKey(latinIME)
                 return
             }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
