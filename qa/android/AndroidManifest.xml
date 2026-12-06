@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zomiai.qatarget">
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28"/>
+  <application android:label="Zomi keyboard QA">
+    <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>
+  </application>
+</manifest>

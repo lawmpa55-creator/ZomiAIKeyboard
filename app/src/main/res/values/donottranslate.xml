@@ -13,6 +13,7 @@
         <item>dru</item>
         <item>xdq</item>
         <item>sr-Latn</item>
+        <item>ctd</item>
     </string-array>
     <!-- Display names for language tags in subtype_locale_displayed_in_root_locale -->
     <string-array name="subtype_locale_displayed_in_root_locale_display_names">
@@ -21,6 +22,7 @@
         <item>ХӀурухъла лугъат</item>
         <item>Хайдаҡӏла</item>
         <item>Srpski</item>
+        <item>Zomi (Tedim)</item>
     </string-array>
 
     <!-- Generic subtype label -->
@@ -70,7 +72,7 @@
     <!-- Description for Hebrew 2 subtype. -->
     <string name="subtype_hebrew_1452_2" translatable="false">%s (1452-2)</string>
 
-    <string name="english_ime_name" translatable="false">HeliBoard</string>
+    <string name="english_ime_name" translatable="false">Zomi AI Keyboard</string>
     <!-- App slogan-->
     <string name="app_slogan" translatable="false">100% FOSS keyboard, based on AOSP.</string>
 

@@ -716,6 +716,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        helium314.keyboard.latin.utils.ZomiVoiceInput.INSTANCE.cancel();
         mHandler.onFinishInput();
         BackgroundGatheringCache.saveOrClear(this);
     }
@@ -928,6 +929,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        helium314.keyboard.latin.utils.ZomiVoiceInput.INSTANCE.cancel();
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         closeMainKeyboard();
@@ -1244,7 +1246,8 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            helium314.keyboard.latin.utils.ZomiVoiceInput.INSTANCE.onVoiceKey(this);
+            return;
         }
         InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);

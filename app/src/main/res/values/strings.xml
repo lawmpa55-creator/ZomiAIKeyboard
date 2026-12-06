@@ -461,6 +461,8 @@
     <string name="subtype_mhr">Mari (Eastern)</string>
     <!-- Name for Toki Pona (https://en.wikipedia.org/wiki/Toki_Pona) keyboard subtype -->
     <string name="subtype_tok">Toki Pona</string>
+    <!-- Name for Zomi (Tedim) (https://en.wikipedia.org/wiki/Tedim_language) keyboard subtype -->
+    <string name="subtype_ctd">Zomi (Tedim)</string>
     <!-- Description for a generic language / layout combination. %1$s is the language, %2$s is the layout -->
     <string name="subtype_with_layout_generic">%1$s (%2$s)</string>
     <!-- Description for "LANGUAGE_NAME" (Extended) keyboard subtype -->

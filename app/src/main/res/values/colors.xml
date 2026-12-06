@@ -40,8 +40,11 @@
     <color name="background_amoled_dark">#1A1A1A</color>
 
     <!-- Color resources for LXX_Base theme. -->
-    <color name="keyboard_background_lxx_base">@android:color/white</color>
+    <!-- Zomi AI Keyboard: peach keyboard background (Gboard-style) -->
+    <color name="keyboard_background_lxx_base">#FFEADF</color>
     <color name="key_background_lxx_base">@android:color/white</color>
+    <!-- Zomi AI Keyboard: peach functional keys -->
+    <color name="key_background_peach">#FFDCC8</color>
     <color name="action_key_background_lxx_base">@android:color/white</color>
     <color name="emoji_tab_page_indicator_background_lxx_base">@android:color/white</color>
 

@@ -10,6 +10,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -544,6 +548,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         (view.layoutParams as LinearLayout.LayoutParams).weight = 1f
         colors.setColor(view, ColorType.TOOL_BAR_KEY)
         colors.setBackground(view, ColorType.STRIP_BACKGROUND)
+        if (view.tag == ToolbarKey.VOICE) {
+            view.background = object : Drawable() {
+                private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+                override fun draw(canvas: Canvas) {
+                    val radius = min(bounds.width(), bounds.height()) * 0.36f
+                    canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, paint)
+                }
+                override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+                override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
+                @Suppress("DEPRECATION")
+                override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+            }
+            view.setColorFilter(0xff231a15.toInt())
+            view.contentDescription = "Voice typing"
+        }
     }
 
     companion object {

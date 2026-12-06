@@ -223,6 +223,15 @@ object SubtypeSettings {
             // get best match
                 ?: LocaleUtils.getBestMatch(locale, resourceSubtypesByLocale.keys) {it}?.let { resourceSubtypesByLocale[it] }
             subtypesOfLocale?.firstOrNull()
+        }.toMutableList()
+        // Keep English available on a fresh install even when the phone locale is not English.
+        if (subtypes.none { it.locale().language == "en" }) {
+            resourceSubtypesByLocale[Locale.US]?.firstOrNull()?.let { subtypes.add(it) }
+        }
+        // Select Tedim first without hiding any upstream system-matching layouts.
+        resourceSubtypesByLocale.values.flatten().firstOrNull { it.locale().language == "ctd" }?.let { zomi ->
+            subtypes.remove(zomi)
+            subtypes.add(0, zomi)
         }
         if (subtypes.isEmpty()) {
             // hardcoded fallback to en-US for weird cases

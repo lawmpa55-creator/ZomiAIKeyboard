@@ -31,6 +31,7 @@ import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.ZomiVoiceInput
 import helium314.keyboard.latin.utils.prefs
 import kotlin.math.abs
 
@@ -105,6 +106,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         when (primaryCode) {
+            // Zomi AI Keyboard: Gemini voice typing and translation
+            KeyCode.VOICE_INPUT -> {
+                ZomiVoiceInput.onVoiceKey(latinIME)
+                return
+            }
+            KeyCode.TRANSLATE -> {
+                ZomiVoiceInput.openTranslator(latinIME)
+                return
+            }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 settings.toggleAlwaysIncognitoMode()
