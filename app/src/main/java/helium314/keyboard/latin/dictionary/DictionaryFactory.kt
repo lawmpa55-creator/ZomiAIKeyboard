@@ -8,6 +8,7 @@ package helium314.keyboard.latin.dictionary
 import android.content.Context
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.common.LocaleUtils
+import helium314.keyboard.latin.makedict.DictIO
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import java.io.File
@@ -57,6 +58,9 @@ object DictionaryFactory {
     }
 
     fun getAvailableDictsForLocale(locale: Locale, context: Context, useEmojiDict: Boolean): Pair<Array<out File>, List<String>> {
+        // Zomi AI Keyboard: compile the bundled Zomi wordlist into a binary dictionary
+        // on first use, so Zomi word suggestions work out of the box.
+        ensureZomiDictionary(context, locale)
         var cachedDicts = DictionaryInfoUtils.getCachedDictsForLocale(locale, context)
         if (!useEmojiDict) cachedDicts = cachedDicts.filter { it.name.substringBefore("_") != Dictionary.TYPE_EMOJI }.toTypedArray()
 
@@ -73,6 +77,28 @@ object DictionaryFactory {
                 nonExtractedDicts.add(bestMatch)
             }
         return cachedDicts to nonExtractedDicts
+    }
+
+    /** Zomi AI Keyboard: compile the bundled Zomi wordlist into a binary dictionary
+     *  the first time Zomi is used, so word suggestions work out of the box.
+     *  Runs only once (skipped when main.dict already exists) and never breaks
+     *  keyboard startup: any failure is logged and ignored. */
+    private fun ensureZomiDictionary(context: Context, locale: Locale) {
+        if (locale.language != "ctd") return
+        try {
+            val cacheDirPath = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context) ?: return
+            val mainDict = File(cacheDirPath, "main.dict")
+            if (mainDict.exists()) return
+            val tempFile = File(context.cacheDir, "main_ctd.combined")
+            context.assets.open("wordlists/main_ctd.combined").use { input ->
+                tempFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            val fusionDict = DictIO.readCombinedDictionary(tempFile.absolutePath)
+            DictIO.writeBinaryDictionary(mainDict.absolutePath, fusionDict)
+            tempFile.delete()
+        } catch (e: Exception) {
+            Log.e("DictionaryFactory", "Could not compile bundled Zomi dictionary", e)
+        }
     }
 
     /**
